@@ -44,11 +44,16 @@ article{display:block}aside{width:auto}p{max-width:none}
 .brand span{display:none}}
 @media(max-width:560px){
 header{padding:0 3%}.brand{font-size:18px;gap:4px}button{padding:0 9px}#next{min-width:0}#prev span{display:none}.controls{gap:3px}}
+.modes{display:flex;padding:4px;background:#eff3ef;border-radius:12px}
+.modes button{height:34px;background:transparent;border:0;color:#526159}
+.modes [aria-pressed=true]{background:white;color:var(--green);box-shadow:0 1px 4px #18352724}
+@media(max-width:780px){header{flex-wrap:wrap;height:110px;padding-block:6px}.modes{order:3;width:100%}.modes button{flex:1}}
 </style>
-<header><div class="brand"><svg width="32" height="34" viewBox="0 0 32 34" fill="#007556"><path d="M6 8L26 17 6 26Z" stroke="#007556" stroke-width="2.5" fill="none"/><circle cx="6" cy="8" r="5"/><circle cx="6" cy="26" r="5"/><circle cx="26" cy="17" r="5"/></svg>Backprop<span>Forward pass</span></div>
+<header><div class="brand"><svg width="32" height="34" viewBox="0 0 32 34" fill="#007556"><path d="M6 8L26 17 6 26Z" stroke="#007556" stroke-width="2.5" fill="none"/><circle cx="6" cy="8" r="5"/><circle cx="6" cy="26" r="5"/><circle cx="26" cy="17" r="5"/></svg>Backprop</div><div class="modes"><button id="forward">Forward →</button><button id="backward">← Backward</button></div>
 <div class="controls"><button id="reset" title="Restart" aria-label="Restart">↺</button><button id="prev" aria-label="Previous step">← <span>Previous</span></button><button id="next"></button></div></header>
 <main><section id="network"><svg id="graph" viewBox="0 0 1400 350" role="img" aria-label="Two inputs, two hidden layers of three neurons each, two output classes and cross-entropy loss"></svg></section>
 <nav aria-label="Forward steps"></nav>
 <article><aside><small></small><h1></h1><p></p><label hidden>Target<select><option>Class 1</option><option>Class 2</option></select></label></aside>
 <div id="math" aria-live="polite"></div></article></main>
 <script src="vendor/katex.min.js"></script><script src="app.js"></script></html>
+

@@ -19,8 +19,21 @@ const labels=['i','h¹ (pre)','h¹','h² (pre)','h²','o','ŷ','L']
 const symbols=['i','h^{(1)}_{\\rm pre}','h^{(1)}','h^{(2)}_{\\rm pre}','h^{(2)}','o','\\hat y','L']
 const X=[46,217,402,617,802,989,1174,1366]
 const Y=[[109,221],[55,165,275],[55,165,275],[55,165,275],[55,165,275],[109,221],[109,221],[165]]
-let step=0
-function diagram(){
+let step=0,back=false
+const grad=[],dW=[]
+const transpose=M=>M[0].map((_,j)=>M.map(row=>row[j]))
+function differentiate(target){
+ grad[7]=[1]
+ grad[6]=values[6].map((p,j)=>j===target?-1/p:0)
+ grad[5]=values[6].map((p,j)=>p-Number(j===target))
+ for(let k=4;k>=0;k-=2){
+  const delta=grad[k+1]
+  dW[k/2]=delta.map(d=>values[k].map(x=>d*x))
+  grad[k]=transpose(W[k/2]).map(row=>row.reduce((sum,w,j)=>sum+w*delta[j],0))
+  if(k)grad[k-1]=grad[k].map((g,j)=>values[k-1][j]>0?g:0)
+ }
+}
+function diagram(step){
  let svg=''
  const text=(x,y,t,c='',angle=0)=>svg+='<text class="'+c+'" transform="translate('+x+' '+y+') rotate('+angle+')">'+t+'</text>'
  const line=(x,y,u,v,on,dash=false)=>svg+='<line x1="'+x+'" y1="'+y+'" x2="'+u+'" y2="'+v+'" stroke="'+(on?'#038966':'#b9c6bf')+'" stroke-width="'+(on?2.3:1.55)+'" '+(dash?'stroke-dasharray="4 4"':'')+'/>'
@@ -32,10 +45,10 @@ function diagram(){
    weights.forEach((row,j)=>row.forEach((w,i)=>line(a,Y[k][i],b,Y[k+1][j],on)))
    weights.forEach((row,j)=>row.forEach((w,i)=>{
     const y=Y[k][i],dy=Y[k+1][j]-y
-    const t=k===0?.68:k===2?.23:.29
-    text(a+(b-a)*t,y+t*dy-8,w,'weight',Math.atan2(dy,b-a)*180/Math.PI)
+    const t=back ? (k===0 ? .64 : (k===2 && i!==j ? .23 : .31)) : (k===0 ? .68 : k===2 ? .23 : .29)
+    text(a+(b-a)*t,y+t*dy-(back?10:8),back?(k>=step?+dW[k/2][j][i].toFixed(4):""):w,'weight',Math.atan2(dy,b-a)*180/Math.PI)
    }))
-   text(m,326,['W¹','W²','W³'][k/2],'label')
+   text(m,326,(back?"∇":"")+['W¹','W²','W³'][k/2],'label')
   }else if(k===6){
    Y[k].forEach(y=>line(a,y,1264,y,on))
    line(1264,165,b,165,on)
@@ -48,11 +61,11 @@ function diagram(){
   }
  }
  X.forEach((x,k)=>{
-  text(x,326,labels[k],'label')
+  text(x,326,(back?"∇":"")+labels[k],'label')
   Y[k].forEach((y,i)=>{
    const active=k===step||k===step+1
-   svg+='<circle cx="'+x+'" cy="'+y+'" r="30" fill="'+(k===step+1?'#c3f4dc':k===0?'#fff1d9':'white')+'" stroke="'+(active?'#007656':'#53635b')+'" stroke-width="'+(active?2.6:1.8)+'"/>'
-   text(x,y,k<=step+1?+values[k][i].toFixed(4):'')
+   svg+='<circle cx="'+x+'" cy="'+y+'" r="30" fill="'+(k===(back?step:step+1)?'#c3f4dc':k===0?'#fff1d9':'white')+'" stroke="'+(active?'#007656':'#53635b')+'" stroke-width="'+(active?2.6:1.8)+'"/>'
+   text(x,y,back?k>=step?+grad[k][i].toFixed(4):'':k<=step+1?+values[k][i].toFixed(4):'')
   })
  })
  $('#graph').innerHTML=svg
@@ -64,17 +77,46 @@ const mat=rows=>tex`\begin{bmatrix}${rows.map(r=>Array.isArray(r)?r.map(fmt).joi
 function render(){
  const target=$('select').selectedIndex
  values[7]=[-Math.log(values[6][target])]
- diagram()
- $('nav').innerHTML=steps.map((s,i)=>`<button ${i===step?'aria-current="step"':''} onclick="go(${i})"><b>${i+1}</b>${s}</button>`).join('')
+ differentiate(target)
+ diagram(back?6-step:step)
+ $('#forward').setAttribute('aria-pressed',!back)
+ $('#backward').setAttribute('aria-pressed',back)
+ document.title=(back?'Backward':'Forward')+' pass · Backprop'
+ $('nav').innerHTML= (back?[...steps].reverse():steps).map((s,i)=>`<button ${i===step?'aria-current="step"':''} onclick="go(${i})"><b>${i+1}</b>${s}</button>`).join('')
  $('[aria-current]').scrollIntoView({block:'nearest',inline:'nearest'})
- $('#prev').disabled=!step
- $('#next').textContent=step===6?'Start over ↺':'Next step →'
- $('small').textContent='STEP 0'+(step+1)+' / 07'
- $('label').hidden=step!==6
+ $('#prev').disabled=!step&&!back
+ $('#next').textContent=step===6?(back?'Start over ↺':'Backward ←'):'Next step →'
+ $('small').textContent=(back?'GRADIENTS · ':'')+'STEP 0'+(step+1)+' / 07'
+ $('label').hidden=!back&&step!==6
  const input=values[step],out=values[step+1],a=symbols[step],b=symbols[step+1]
  let title,desc,eq,detail
  const result=tex`\color{#007656}{${mat(out)}}`
- if(step<5 && step%2===0){
+ if(back){
+  const k=6-step,g=grad[k+1],answer=tex`\color{#007656}{${mat(grad[k])}}`
+  if(k===6){
+   title='Loss gradient'
+   desc='Start with ∂L/∂L = 1. Only the target probability contributes to the loss. Circles now show gradients of the loss and edges show weight gradients.'
+   eq=tex`\nabla_{\hat y}L=-y\oslash\hat y=-${mat(target?[0,1]:[1,0])}\oslash${mat(values[6])}\approx${answer}`
+   detail=tex`\frac{\partial L}{\partial \hat y_j}=-\frac{y_j}{\hat y_j}`
+  }else if(k===5){
+   title='Softmax gradient'
+   desc='The softmax Jacobian mixes both probability gradients. With cross-entropy, this simplifies to prediction minus target.'
+   eq=tex`\nabla_o L=\hat y-y\approx${mat(values[6])}-${mat(target?[0,1]:[1,0])}\approx${answer}`
+   detail=tex`\nabla_o L=(\operatorname{diag}(\hat y)-\hat y\hat y^T)\nabla_{\hat y}L`
+  }else if(k%2){
+   const mask=values[k].map(x=>Number(x>0))
+   title='ReLU gradient'
+   desc='Pass the gradient through where the pre-activation was positive. Set it to zero everywhere else.'
+   eq=tex`\nabla_{${symbols[k]}}L\approx${mat(g)}\odot${mat(mask)}\approx${answer}`
+   detail=tex`\operatorname{ReLU}'(z)=\begin{cases}1&z>0\\0&z\leq0\end{cases}\quad\text{(zero chosen at }z=0\text{)}`
+  }else{
+   const n=k/2+1
+   title='Linear layer '+n
+   desc='The outer product of the incoming gradient and the saved input gives each weight gradient. Multiply by the transposed weights to get the '+(k?'previous layer’s gradient.':'input gradient.')
+   eq=tex`\nabla_{W^{(${n})}}L\approx${mat(g)}${mat([values[k]])}\approx\color{#007656}{${mat(dW[k/2])}}`
+   detail=tex`\nabla_{${symbols[k]}}L=(W^{(${n})})^T\nabla_{${symbols[k+1]}}L\approx${mat(transpose(W[k/2]))}${mat(g)}\approx${answer}`
+  }
+ }else if(step<5 && step%2===0){
   const n=step/2+1,M=W[n-1]
   title=step===4?'Output logits':'Hidden layer '+n
   desc='Multiply each row of the weight matrix by the '+(step?'previous layer’s activations':'input vector')+' and sum the products. '+(step===4?'These scores are called logits.':'No bias is added.')
@@ -105,14 +147,17 @@ function render(){
  $('#math').scrollLeft=0
 }
 function go(i){step=Math.max(0,Math.min(6,i));render()}
-$('#prev').onclick=()=>go(step-1)
-$('#next').onclick=()=>go((step+1)%7)
-$('#reset').onclick=()=>{$('select').selectedIndex=0;go(0)}
+function mode(reverse,i=0){back=reverse;go(i)}
+$('#forward').onclick=()=>mode(false)
+$('#backward').onclick=()=>mode(true)
+$('#prev').onclick=()=>step?go(step-1):mode(false,6)
+$('#next').onclick=()=>step===6?mode(!back):go(step+1)
+$('#reset').onclick=()=>{$('select').selectedIndex=0;mode(false)}
 $('select').onchange=render
 document.addEventListener('keydown',e=>{
  if(e.target.tagName==='SELECT')return
- if(e.key==='ArrowRight')go(step+1)
- if(e.key==='ArrowLeft')go(step-1)
+ if(e.key==='ArrowRight')$('#next').click()
+ if(e.key==='ArrowLeft')$('#prev').click()
 })
 render()
 
