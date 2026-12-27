@@ -1,0 +1,54 @@
+﻿<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Forward pass · Backprop</title>
+<link rel="stylesheet" href="vendor/katex.min.css">
+<style>
+*{box-sizing:border-box}
+body{margin:0;color:#192923;font:15px Arial,sans-serif;--green:#00694e;--line:#dce4df}
+header,nav,article,.controls,.brand,button{display:flex;align-items:center}
+header{height:76px;padding:0 4%;justify-content:space-between;border-bottom:1px solid var(--line)}
+.brand{gap:10px;font-size:23px;letter-spacing:-1px;font-weight:bold}
+.brand span{border-left:1px solid var(--line);margin-left:10px;padding-left:20px;font:16px Arial;letter-spacing:0;color:#526159}
+.controls{gap:8px}
+button,select{cursor:pointer;background:white;border:1px solid #d5ded8;border-radius:9px;color:inherit;font:600 14px Arial;height:40px;padding:0 15px;gap:10px;justify-content:center}
+button:hover{background:#edf5ef}
+button:disabled{opacity:.35;cursor:default}
+#next{background:var(--green);color:white;min-width:132px}
+#next:hover{background:#00533d}
+#reset{border:none;font-size:22px}
+#network{overflow:auto;background:radial-gradient(#dfe6df .85px,transparent 1px) 0 0/18px 18px,#f8faf6;border-bottom:1px solid var(--line)}
+#graph{display:block;width:96%;min-width:1020px;height:clamp(310px,43vh,540px);margin:auto}
+text{text-anchor:middle;dominant-baseline:central;font:600 14px Arial;fill:#253730}
+.weight{font:13px monospace;paint-order:stroke;stroke:#f8faf6;stroke-width:6;fill:#60746b}
+.label{font:italic 20px Georgia}
+nav,article{width:min(92%,1400px);margin:auto}
+nav{padding:18px 0;gap:6px;border-bottom:1px solid var(--line)}
+nav button{flex:1;padding:0 4px;border:none;color:#56655e;height:46px;white-space:nowrap}
+nav b{border-radius:50%;background:#eef1ed;width:24px;line-height:24px;font-size:12px}
+[aria-current]{background:#e0f5ea;color:var(--green)}
+[aria-current] b{background:var(--green);color:white}
+article{align-items:flex-start;padding:clamp(26px,5vh,68px) 0;gap:5%}
+aside{width:26%;flex-shrink:0}
+small{font:bold 12px monospace;letter-spacing:1.6px;color:var(--green)}
+h1{font:normal clamp(30px,2.7vw,46px) Georgia;letter-spacing:-1px;margin:12px 0}
+p{color:#53645c;line-height:1.6;margin:0 0 14px;max-width:36ch}
+#math{flex:1;overflow:auto;border-left:1px solid var(--line);font-size:clamp(15px,1.45vw,23px)}
+.formula{width:max-content;margin:auto;padding:6px 24px}
+.formula+.formula{margin-top:16px}
+#detail{font-size:.78em;color:#52655b}
+select{margin-left:10px}
+@media(max-width:950px){
+nav{overflow:auto}nav button{padding:0 12px}
+article{display:block}aside{width:auto}p{max-width:none}
+#math{border:none;margin-top:24px}.formula{padding:5px}
+.brand span{display:none}}
+@media(max-width:560px){
+header{padding:0 3%}.brand{font-size:18px;gap:4px}button{padding:0 9px}#next{min-width:0}#prev span{display:none}.controls{gap:3px}}
+</style>
+<header><div class="brand"><svg width="32" height="34" viewBox="0 0 32 34" fill="#007556"><path d="M6 8L26 17 6 26Z" stroke="#007556" stroke-width="2.5" fill="none"/><circle cx="6" cy="8" r="5"/><circle cx="6" cy="26" r="5"/><circle cx="26" cy="17" r="5"/></svg>Backprop<span>Forward pass</span></div>
+<div class="controls"><button id="reset" title="Restart" aria-label="Restart">↺</button><button id="prev" aria-label="Previous step">← <span>Previous</span></button><button id="next"></button></div></header>
+<main><section id="network"><svg id="graph" viewBox="0 0 1400 350" role="img" aria-label="Two inputs, two hidden layers of three neurons each, two output classes and cross-entropy loss"></svg></section>
+<nav aria-label="Forward steps"></nav>
+<article><aside><small></small><h1></h1><p></p><label hidden>Target<select><option>Class 1</option><option>Class 2</option></select></label></aside>
+<div id="math" aria-live="polite"></div></article></main>
+<script src="vendor/katex.min.js"></script><script src="app.js"></script></html>
