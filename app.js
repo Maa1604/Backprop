@@ -147,7 +147,16 @@ function render(){
  $('#math').scrollLeft=0
 }
 function go(i){step=Math.max(0,Math.min(6,i));render()}
-function mode(reverse,i=0){back=reverse;go(i)}
+function mode(reverse,i=0){
+ back=reverse
+ if(location.protocol.startsWith('http')){
+  const url=new URL(location.href)
+  if(back)url.searchParams.set('pass','backward')
+  else url.searchParams.delete('pass')
+  history.replaceState(null,'',url)
+ }
+ go(i)
+}
 $('#forward').onclick=()=>mode(false)
 $('#backward').onclick=()=>mode(true)
 $('#prev').onclick=()=>step?go(step-1):mode(false,6)
@@ -159,5 +168,5 @@ document.addEventListener('keydown',e=>{
  if(e.key==='ArrowRight')$('#next').click()
  if(e.key==='ArrowLeft')$('#prev').click()
 })
+back=new URLSearchParams(location.search).get('pass')==='backward'
 render()
-
