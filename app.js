@@ -1,9 +1,10 @@
 ﻿const $=s=>document.querySelector(s)
-const W=[
+const initialWeights=[
  [[.2,-.2],[-.2,.2],[-.2,-.2]],
  [[.5,-.5,.5],[.5,.5,.5],[.5,.5,-.5]],
  [[-.8,.8,.8],[.8,-.8,.8]]
 ]
+function forward(W){
 const values=[[.3,.5]]
 for(const matrix of W){
  const input=values.at(-1)
@@ -13,6 +14,9 @@ for(const matrix of W){
 }
 const logits=values[5], total=logits.reduce((s,x)=>s+Math.exp(x),0)
 values.push(logits.map(x=>Math.exp(x)/total))
+return values
+}
+let W=initialWeights,values=forward(W),updated
 const fmt=n=>String(+n.toFixed(5))
 const steps=['Linear 1','ReLU 1','Linear 2','ReLU 2','Linear 3','Softmax','Loss']
 const labels=['i','h¹ (pre)','h¹','h² (pre)','h²','o','ŷ','L']
@@ -33,23 +37,24 @@ function differentiate(target){
   if(k)grad[k-1]=grad[k].map((g,j)=>values[k-1][j]>0?g:0)
  }
 }
-function diagram(step){
+function diagram(step,weights=W,nodes=values){
+ const update=step===-1
  let svg=''
  const text=(x,y,t,c='',angle=0)=>svg+='<text class="'+c+'" transform="translate('+x+' '+y+') rotate('+angle+')">'+t+'</text>'
  const line=(x,y,u,v,on,dash=false)=>svg+='<line x1="'+x+'" y1="'+y+'" x2="'+u+'" y2="'+v+'" stroke="'+(on?'#038966':'#b9c6bf')+'" stroke-width="'+(on?2.3:1.55)+'" '+(dash?'stroke-dasharray="4 4"':'')+'/>'
  const box=(x,y,w,h,fill,on)=>svg+='<rect x="'+(x-w/2)+'" y="'+(y-h/2)+'" width="'+w+'" height="'+h+'" rx="12" stroke="'+(on?'#007656':'#45574f')+'" stroke-width="1.8" fill="'+(on?'#b9efd7':fill)+'"/>'
  for(let k=0;k<7;k++){
-  const a=X[k],b=X[k+1],m=(a+b)/2,on=k===step
+  const a=X[k],b=X[k+1],m=(a+b)/2,on=update?k%2===0&&k<5:k===step
   if(k<5 && k%2===0){
-   const weights=W[k/2]
-   weights.forEach((row,j)=>row.forEach((w,i)=>line(a,Y[k][i],b,Y[k+1][j],on)))
-   weights.forEach((row,j)=>row.forEach((w,i)=>{
+   const matrix=weights[k/2]
+   matrix.forEach((row,j)=>row.forEach((w,i)=>line(a,Y[k][i],b,Y[k+1][j],on)))
+   matrix.forEach((row,j)=>row.forEach((w,i)=>{
     const y=Y[k][i],dy=Y[k+1][j]-y
     const t=k===0 ? .65 : k===2 ? (i===j ? .32 : .235) : (Math.abs(dy)>150 ? .25 : .37)
     const angle=Math.atan2(dy,b-a)*180/Math.PI
     svg+='<g transform="translate('+(a+(b-a)*t)+' '+(y+t*dy)+') rotate('+angle+')">'
-    text(0,-9,w,'weight')
-    if(back && k>=step)text(0,9,+dW[k/2][j][i].toFixed(4),'weight gradient')
+    text(0,-9,fmt(w),'weight'+(update&&w!==W[k/2][j][i]?' changed':''))
+    if(back && !update && k>=step)text(0,9,+dW[k/2][j][i].toFixed(4),'weight gradient')
     svg+='</g>'
    }))
    text(m,326,['W¹','W²','W³'][k/2],'label')
@@ -69,32 +74,58 @@ function diagram(step){
   Y[k].forEach((y,i)=>{
    const active=k===step||k===step+1
    svg+='<circle cx="'+x+'" cy="'+y+'" r="30" fill="'+(k===(back?step:step+1)?'#c3f4dc':k===0?'#fff1d9':'white')+'" stroke="'+(active?'#007656':'#53635b')+'" stroke-width="'+(active?2.6:1.8)+'"/>'
-   const showGradient=back && k>=step
-   if(back || k<=step+1)text(x,y-(showGradient?9:0),fmt(values[k][i]),'value')
+   const showGradient=back && !update && k>=step
+   if(back || k<=step+1)text(x,y-(showGradient?9:0),fmt(nodes[k][i]),'value')
    if(showGradient)text(x,y+9,fmt(grad[k][i]),'gradient')
   })
  })
  $('#graph').innerHTML=svg
  const width=$('#graph').clientWidth
- $('#network').scrollLeft=(X[step]+X[step+1])/2800*width-$('#network').clientWidth/2
+ $('#network').scrollLeft=update?width:(X[step]+X[step+1])/2800*width-$('#network').clientWidth/2
 }
 const tex=String.raw
 const mat=rows=>tex`\begin{bmatrix}${rows.map(r=>Array.isArray(r)?r.map(fmt).join('&'):typeof r==='number'?fmt(r):r).join('\\\\')}\end{bmatrix}`
+function renderUpdate(target){
+ const rate=Number($('#rate').value)
+ updated=W.map((matrix,k)=>matrix.map((row,j)=>row.map((w,i)=>w-rate*dW[k][j][i])))
+ const after=forward(updated)
+ after[7]=[-Math.log(after[6][target])]
+ diagram(-1,updated,after)
+ $('h1').textContent='Update weights'
+ $('p').textContent='All three layers use the same backward pass. Green weights changed. Next pass continues with these weights.'
+ $('#lossChange').textContent='Loss: '+fmt(values[7][0])+' → '+fmt(after[7][0])
+ const math=$('#math')
+ math.replaceChildren()
+ const equation=source=>{
+  const line=document.createElement('div')
+  line.className='formula'
+  katex.render(source,line)
+  math.append(line)
+ }
+ equation(tex`W_{\rm new}=W-\eta\,\nabla_W L`)
+ updated.forEach((m,k)=>equation(tex`W_{\rm new}^{(${k+1})}=${mat(W[k])}-${rate}\cdot${mat(dW[k])}\approx\color{#007656}{${mat(m)}}`))
+ math.scrollLeft=0
+}
 function render(){
  const target=$('select').selectedIndex
  values[7]=[-Math.log(values[6][target])]
  differentiate(target)
- diagram(back?6-step:step)
- $('#legend').hidden=!back
+ const update=back&&step===7
+ $('#rateBox').hidden=!update
+ $('#math').classList.toggle('update',update)
+ if(!update)diagram(back?6-step:step)
+ $('nav').setAttribute('aria-label',back?'Backward steps':'Forward steps')
+ $('#legend').hidden=!back||update
  $('#forward').setAttribute('aria-pressed',!back)
  $('#backward').setAttribute('aria-pressed',back)
  document.title=(back?'Backward':'Forward')+' pass · Backprop'
- $('nav').innerHTML= (back?[...steps].reverse():steps).map((s,i)=>`<button ${i===step?'aria-current="step"':''} onclick="go(${i})"><b>${i+1}</b>${s}</button>`).join('')
+ $('nav').innerHTML= (back?[...steps].reverse().concat('Update'):steps).map((s,i)=>`<button ${i===step?'aria-current="step"':''} onclick="go(${i})"><b>${i+1}</b>${s}</button>`).join('')
  $('[aria-current]').scrollIntoView({block:'nearest',inline:'nearest'})
  $('#prev').disabled=!step&&!back
- $('#next').textContent=step===6?(back?'Start over ↺':'Backward ←'):'Next step →'
- $('small').textContent=(back?'GRADIENTS · ':'')+'STEP 0'+(step+1)+' / 07'
+ $('#next').textContent=update?'Next pass →':step===6?(back?'Update →':'Backward ←'):'Next step →'
+ $('small').textContent=(update?'':back?'GRADIENTS · ':'')+'STEP 0'+(step+1)+(back?' / 08':' / 07')
  $('label').hidden=!back&&step!==6
+ if(update)return renderUpdate(target)
  const input=values[step],out=values[step+1],a=symbols[step],b=symbols[step+1]
  let title,desc,eq,detail
  const result=tex`\color{#007656}{${mat(out)}}`
@@ -153,11 +184,12 @@ function render(){
  katex.render(detail,$('#detail'))
  $('#math').scrollLeft=0
 }
-function go(i){step=Math.max(0,Math.min(6,i));render()}
+function go(i){step=Math.max(0,Math.min(back?7:6,i));render()}
 function mode(reverse,i=0){
  back=reverse
  if(location.protocol.startsWith('http')){
   const url=new URL(location.href)
+  url.searchParams.delete("step")
   if(back)url.searchParams.set('pass','backward')
   else url.searchParams.delete('pass')
   history.replaceState(null,'',url)
@@ -167,8 +199,22 @@ function mode(reverse,i=0){
 $('#forward').onclick=()=>mode(false)
 $('#backward').onclick=()=>mode(true)
 $('#prev').onclick=()=>step?go(step-1):mode(false,6)
-$('#next').onclick=()=>step===6?mode(!back):go(step+1)
-$('#reset').onclick=()=>{$('select').selectedIndex=0;mode(false)}
+$('#next').onclick=()=>{
+ if(back&&step===7){
+  W=updated
+  values=forward(W)
+  mode(false)
+ }else if(!back&&step===6)mode(true)
+ else go(step+1)
+}
+$('#reset').onclick=()=>{
+ W=initialWeights
+ values=forward(W)
+ $('select').selectedIndex=0
+ $('#rate').value='0.1'
+ mode(false)
+}
+$('#rate').onchange=render
 $('select').onchange=render
 document.addEventListener('keydown',e=>{
  if(e.target.tagName==='SELECT')return
@@ -176,4 +222,5 @@ document.addEventListener('keydown',e=>{
  if(e.key==='ArrowLeft')$('#prev').click()
 })
 back=new URLSearchParams(location.search).get('pass')==='backward'
+if(back&&new URLSearchParams(location.search).get('step')==='update')step=7
 render()
