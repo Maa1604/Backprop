@@ -45,10 +45,14 @@ function diagram(step){
    weights.forEach((row,j)=>row.forEach((w,i)=>line(a,Y[k][i],b,Y[k+1][j],on)))
    weights.forEach((row,j)=>row.forEach((w,i)=>{
     const y=Y[k][i],dy=Y[k+1][j]-y
-    const t=back ? (k===0 ? .64 : (k===2 && i!==j ? .23 : .31)) : (k===0 ? .68 : k===2 ? .23 : .29)
-    text(a+(b-a)*t,y+t*dy-(back?10:8),back?(k>=step?+dW[k/2][j][i].toFixed(4):""):w,'weight',Math.atan2(dy,b-a)*180/Math.PI)
+    const t=k===0 ? .65 : k===2 ? (i===j ? .32 : .235) : (Math.abs(dy)>150 ? .25 : .37)
+    const angle=Math.atan2(dy,b-a)*180/Math.PI
+    svg+='<g transform="translate('+(a+(b-a)*t)+' '+(y+t*dy)+') rotate('+angle+')">'
+    text(0,-9,w,'weight')
+    if(back && k>=step)text(0,9,+dW[k/2][j][i].toFixed(4),'weight gradient')
+    svg+='</g>'
    }))
-   text(m,326,(back?"∇":"")+['W¹','W²','W³'][k/2],'label')
+   text(m,326,['W¹','W²','W³'][k/2],'label')
   }else if(k===6){
    Y[k].forEach(y=>line(a,y,1264,y,on))
    line(1264,165,b,165,on)
@@ -61,11 +65,13 @@ function diagram(step){
   }
  }
  X.forEach((x,k)=>{
-  text(x,326,(back?"∇":"")+labels[k],'label')
+  text(x,326,labels[k],'label')
   Y[k].forEach((y,i)=>{
    const active=k===step||k===step+1
    svg+='<circle cx="'+x+'" cy="'+y+'" r="30" fill="'+(k===(back?step:step+1)?'#c3f4dc':k===0?'#fff1d9':'white')+'" stroke="'+(active?'#007656':'#53635b')+'" stroke-width="'+(active?2.6:1.8)+'"/>'
-   text(x,y,back?k>=step?+grad[k][i].toFixed(4):'':k<=step+1?+values[k][i].toFixed(4):'')
+   const showGradient=back && k>=step
+   if(back || k<=step+1)text(x,y-(showGradient?9:0),fmt(values[k][i]),'value')
+   if(showGradient)text(x,y+9,fmt(grad[k][i]),'gradient')
   })
  })
  $('#graph').innerHTML=svg
@@ -79,6 +85,7 @@ function render(){
  values[7]=[-Math.log(values[6][target])]
  differentiate(target)
  diagram(back?6-step:step)
+ $('#legend').hidden=!back
  $('#forward').setAttribute('aria-pressed',!back)
  $('#backward').setAttribute('aria-pressed',back)
  document.title=(back?'Backward':'Forward')+' pass · Backprop'
@@ -95,7 +102,7 @@ function render(){
   const k=6-step,g=grad[k+1],answer=tex`\color{#007656}{${mat(grad[k])}}`
   if(k===6){
    title='Loss gradient'
-   desc='Start with ∂L/∂L = 1. Only the target probability contributes to the loss. Circles now show gradients of the loss and edges show weight gradients.'
+   desc='Start with ∂L/∂L = 1. Only the target probability contributes to the loss. The loss stays fixed. Its derivative with respect to itself is 1.'
    eq=tex`\nabla_{\hat y}L=-y\oslash\hat y=-${mat(target?[0,1]:[1,0])}\oslash${mat(values[6])}\approx${answer}`
    detail=tex`\frac{\partial L}{\partial \hat y_j}=-\frac{y_j}{\hat y_j}`
   }else if(k===5){
