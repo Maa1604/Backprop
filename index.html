@@ -93,6 +93,11 @@ summary{cursor:pointer;margin:12px 0 4px;color:#00694e}
 #derivation .katex{font-size:1.14em}
 #chain summary{font-weight:bold}
 #chain .incoming{color:#6630ae}#chain .local{color:#995000}
+#derivation.paired{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.paired section{background:white;border:1px solid var(--line);border-radius:10px;text-align:center;padding:10px 4px;overflow:auto}
+.paired section>div{width:max-content;margin:12px auto}
+#derivation.paired .katex{font-size:1.04em}
+@media(max-width:640px){#derivation.paired{grid-template-columns:1fr}}
 </style>
 <header><div class="brand"><svg width="32" height="34" viewBox="0 0 32 34" fill="#007556"><path d="M6 8L26 17 6 26Z" stroke="#007556" stroke-width="2.5" fill="none"/><circle cx="6" cy="8" r="5"/><circle cx="6" cy="26" r="5"/><circle cx="26" cy="17" r="5"/></svg>Backprop</div><div class="modes"><button id="forward">Forward →</button><button id="backward">← Backward</button></div>
 <div class="controls"><button id="reset" title="Restart" aria-label="Restart">↺</button><button id="prev" aria-label="Previous step">← <span>Previous</span></button><button id="next"></button></div></header>
@@ -107,4 +112,4 @@ summary{cursor:pointer;margin:12px 0 4px;color:#00694e}
 <details><summary>What do the axes mean?</summary>
 <p id="axes">Height is the loss for Class 1. X is its output score and Y is the negative of the other score. Both axes use the same fixed scale, compressing large scores with s/(2+s). The black dot shows the current scores and the line traces completed updates. Each step changes all three weight matrices using the selected learning rate.</p>
 </details></section></article></main><div role="tooltip" id="meaning" hidden></div>
-<script src="vendor/katex.min.js"></script><script src="loss.js?v=11"></script><script src="chain.js?v=13"></script><script src="app.js?v=12"></script></html>
+<script src="vendor/katex.min.js"></script><script src="loss.js?v=11"></script><script src="chain.js?v=14"></script><script src="app.js?v=12"></script></html>

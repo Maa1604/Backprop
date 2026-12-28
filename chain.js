@@ -6,6 +6,22 @@ function renderChain(){
  const update=step===7,k=update?0:6-step
  const layer=k/2+1,rows=grad[k+1].length,cols=grad[k].length
  const linear=k<5&&k%2===0
+ const pair=k>=5
+ const container=$('#derivation')
+ container.replaceChildren()
+ container.classList.toggle('paired',pair)
+ menu.hidden=pair
+ if(pair){
+  for(let i=0;i<2;i++){
+   const column=document.createElement('section')
+   const title=document.createElement('b')
+   title.textContent=(k===6?'Probability ':'Logit ')+(i+1)
+   column.append(title)
+   container.append(column)
+   showDerivative(column,'x,'+i,k,update,linear,layer,rows)
+  }
+  return
+ }
  if(menu.dataset.stage!==String(step)){
   menu.dataset.stage=step
   menu.replaceChildren()
@@ -14,19 +30,22 @@ function renderChain(){
     menu.add(new Option('Weight · row '+(j+1)+', column '+(i+1),j+','+i))
   }
   if(!update)for(let i=0;i<cols;i++)
-   menu.add(new Option((linear?'Layer input ':k===6?'Probability ':k===5?'Logit ':'Neuron ')+(i+1),'x,'+i))
+   menu.add(new Option((linear?'Layer input ':'Neuron ')+(i+1),'x,'+i))
   menu.value=linear?(k===4?'0,1':'1,1'):'x,'+(k===1||k===3?1:0)
   menu.onchange=renderChain
  }
- const [row,col]=menu.value.split(','),i=+col,j=+row
+ showDerivative(container,menu.value,k,update,linear,layer,rows)
+}
+function showDerivative(deriv,choice,k,update,linear,layer,rows){
+ const [row,col]=choice.split(','),i=+col,j=+row
  const D=(f,x)=>tex`\frac{\partial ${f}}{\partial ${x}}`
  const incoming=t=>tex`\textcolor{#6630ae}{${t}}`
  const local=t=>tex`\textcolor{#995000}{${t}}`
  const out=t=>tex`\textcolor{#00694e}{${t}}`
  const product=(a,b)=>incoming(a)+tex`\,\cdot\,`+local(b)
  const numeric=(a,b)=>product('('+fmt(a)+')','('+fmt(b)+')')
- const deriv=$('#derivation')
- deriv.replaceChildren()
+
+
  const line=t=>{
   const div=document.createElement('div')
   katex.render('\\displaystyle '+t,div)
@@ -35,7 +54,7 @@ function renderChain(){
  const node=(s,r)=>['i','z^{(1)}','h^{(1)}','z^{(2)}','h^{(2)}','o','\\hat y'][s]+'_{'+(r+1)+'}'
  let x=node(k,i),why,terms=[],result=grad[k][i]
  if(k===6){
-  why='We start with 1 because the slope of L with respect to itself is 1. Multiply this by the derivative of cross-entropy with respect to the selected probability.'
+  why='We start with 1 because the slope of L with respect to itself is 1. Multiply this by the derivative of cross-entropy with respect to each probability.'
   line(D('L','L')+'=1')
   line('L=-\\ln(\\hat y_1),\\qquad '+D('L',x)+'=-\\frac{'+(i?0:1)+'}{'+x+'}')
   terms.push(['L',1,result])
@@ -65,8 +84,20 @@ function renderChain(){
   }
  }
  const lhs=D('L',x)
- line(lhs+'='+terms.map(([v])=>product(D('L',v),D(v,x))).join('+'))
- line(lhs+'\\approx '+terms.map(([,a,b])=>numeric(a,b)).join('+')+'\\approx '+out(fmt(result)))
+ const symbolic=terms.map(([v])=>product(D('L',v),D(v,x)))
+ const numbers=terms.map(([,a,b])=>numeric(a,b))
+ if(k===5){
+  line(lhs+'='+symbolic.join('+'))
+  line('\approx '+numbers[0])
+  line('+'+numbers[1])
+  line(lhs+'\approx '+out(fmt(result)))
+ }else if(k===6){
+  line(lhs+'='+symbolic[0])
+  line('\\approx '+numbers[0]+'\\approx '+out(fmt(result)))
+ }else{
+  line(lhs+'='+symbolic.join('+'))
+  line(lhs+'\approx '+numbers.join('+')+'\approx '+out(fmt(result)))
+ }
  if(update){
   const rate=Number($('#rate').value),old=W[0][j][i],applied=gradientForUpdate()[0][j][i]
   why+=' The update uses this gradient after the chain rule is complete.'
@@ -75,3 +106,4 @@ function renderChain(){
  }
  $('#why').innerHTML=why+'<br><b class="incoming">Incoming gradient</b> × <b class="local">local derivative</b>'+(terms.length>1?' for each path, then add.':'.')
 }
+
