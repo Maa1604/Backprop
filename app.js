@@ -26,7 +26,8 @@ const Y=[[109,221],[55,165,275],[55,165,275],[55,165,275],[55,165,275],[109,221]
 let step=0,back=false
 const grad=[],dW=[]
 const transpose=M=>M[0].map((_,j)=>M.map(row=>row[j]))
-function differentiate(target){
+function differentiate(target,W0=W,values0=values,grad0=grad,dW0=dW){
+ const W=W0,values=values0,grad=grad0,dW=dW0
  grad[7]=[1]
  grad[6]=values[6].map((p,j)=>j===target?-1/p:0)
  grad[5]=values[6].map((p,j)=>p-Number(j===target))
@@ -86,11 +87,13 @@ function diagram(step,weights=W,nodes=values){
 }
 const tex=String.raw
 const mat=rows=>tex`\begin{bmatrix}${rows.map(r=>Array.isArray(r)?r.map(fmt).join('&'):typeof r==='number'?fmt(r):r).join('\\\\')}\end{bmatrix}`
-let twoWeights=new URLSearchParams(location.search).get('view')!=='scores'
+const requestedView=new URLSearchParams(location.search).get('view')
+let plane=requestedView!=='scores'&&requestedView!=='two'
+let twoWeights=requestedView==='two'
 const scoreAxes=$('#axes').textContent
 const sessions=new Map()
 function point(){
- return twoWeights?[W[0][1][1],W[2][0][1],-Math.log(values[6][0])]:values[5]
+ return twoWeights?[W[0][1][1],W[2][0][1],-Math.log(values[6][0])]:[...values[5],W.flat(2)]
 }
 function selectView(next){
  if(next===twoWeights)return
@@ -106,7 +109,13 @@ function selectView(next){
  render()
 }
 $('#weightView').onclick=()=>selectView(true)
-$('#scoreView').onclick=()=>selectView(false)
+$('#scoreView').onclick=()=>fullView(false)
+function fullView(projected){
+ plane=projected
+ if(twoWeights)selectView(false)
+ else render()
+}
+$('#planeView').onclick=()=>fullView(true)
 function gradientForUpdate(){
  return twoWeights?dW.map((m,k)=>m.map((r,j)=>r.map((v,i)=>
   i===1&&((k===0&&j===1)||(k===2&&j===0))?v:0))):dW
@@ -198,7 +207,14 @@ function render(){
  $('#scoreView').setAttribute('aria-pressed',!twoWeights)
  $('#viewInfo').textContent=twoWeights?'Training two weights. The other 19 stay fixed.':'Training all weights. The axes show output scores.'
  $('#axes').textContent=twoWeights?'X is row 2, column 2 of W¹ (input 2 to hidden neuron 2). Y is row 1, column 2 of W³ (hidden neuron 2 to output 1). Height is the actual Class 1 loss. The flat region appears when ReLU switches off. The white dot marks the start and the black dot tracks training. Each view keeps its own progress.':scoreAxes
- drawSurface(trail,twoWeights,initialWeights,forward)
+ const projecting=plane&&!twoWeights
+ $('#planeView').setAttribute('aria-pressed',projecting)
+ $('#scoreView').setAttribute('aria-pressed',!plane&&!twoWeights)
+ if(projecting){
+  $('#viewInfo').textContent='Training all 21 weights. The dot shows their projection onto a fixed plane.'
+  $('#axes').textContent='X follows the change from the starting weights to step 100 in a reference run at η = 0.1. Y captures the perpendicular part of the change at step 20. Each grid point runs the network with weights on this plane. The actual weights can leave the plane, so their loss can differ from the dot’s height. Scores shows the same training run.'
+ }
+ drawSurface(trail,twoWeights,initialWeights,forward,projecting)
  const update=back&&step===7
  $('#lossChange').hidden=!update
  $('#math').classList.toggle('update',update)

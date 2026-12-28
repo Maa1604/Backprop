@@ -14,8 +14,41 @@
  const grid=Array.from({length:31},(_,i)=>Array.from({length:31},(_,j)=>sample(i/31,j/31)))
  const low=0,range=Math.log(2),scale=range
  let cached,extent=4
- return (trail,weights,initial,forward)=>{
-  canvas.setAttribute('aria-label',weights?'Class 1 loss against two weights':'Class 1 loss against output scores')
+ let slice
+ function makeSlice(initial,forward){
+  const origin=initial.flat(2)
+  const diff=w=>w.map((v,i)=>v-origin[i])
+  const dot=(a,b)=>a.reduce((s,v,i)=>s+v*b[i],0)
+  const normalize=v=>v.map(t=>t/Math.hypot(...v))
+  let ref=initial,early
+  for(let n=1;n<=100;n++){
+   const gradients=[]
+   differentiate(0,ref,forward(ref),[],gradients)
+   ref=ref.map((m,k)=>m.map((r,j)=>r.map((v,i)=>v-.1*gradients[k][j][i])))
+   if(n===20)early=diff(ref.flat(2))
+  }
+  const end=diff(ref.flat(2)),u=normalize(end)
+  const v=normalize(early.map((x,i)=>x-u[i]*dot(early,u)))
+  const length=Math.hypot(...end)
+  let width=1.65*length,grid
+  function evaluate(x,y){
+   let i=0
+   const trial=initial.map(m=>m.map(r=>r.map(w=>{
+    const j=i++
+    return w+(x*width-.25*length)*u[j]+(y-.5)*length*v[j]
+   })))
+   return {x,y,z:-Math.log(forward(trial)[6][0])}
+  }
+  return trail=>{
+   const coords=trail.map(t=>{const d=diff(t[2]);return [dot(d,u)+.25*length,dot(d,v)/length+.5]})
+   if(coords.at(-1)[0]>.96*width){width*=1.5;grid=null}
+   grid??=Array.from({length:31},(_,i)=>Array.from({length:31},(_,j)=>evaluate(i/30,j/30)))
+   return {grid,evaluate,path:coords.map(([x,y])=>evaluate(x/width,y))}
+  }
+ }
+ return (trail,weights,initial,forward,projecting)=>{
+  const view=projecting?(slice??=makeSlice(initial,forward))(trail):null
+  canvas.setAttribute('aria-label',view?'Projected weight landscape':weights?'Class 1 loss against two weights':'Class 1 loss against output scores')
   const span=Math.max(4,Math.ceil(Math.max(...trail.at(-1).slice(0,2))))
   const weightSample=(u,v)=>{
    const trial=initial.map(m=>m.map(r=>r.slice()))
@@ -27,11 +60,15 @@
    extent=span
    cached=Array.from({length:31},(_,i)=>Array.from({length:31},(_,j)=>weightSample(i/30,j/30)))
   }
-  const mesh=weights?cached:grid
-  const height=weights?Math.max(...mesh.flat().map(v=>v.z)):range
-  const path=weights?trail.map(([x,y,z])=>({x:(x+1)/(span+1),y:(y+1.6)/(span+1.6),z})):trail.map(([x,y])=>sample(compress(x),compress(-y)))
+  const mesh=view?view.grid:weights?cached:grid
+  const height=weights||view?Math.max(...mesh.flat().map(v=>v.z)):range
+  const path=view?view.path:weights?trail.map(([x,y,z])=>({x:(x+1)/(span+1),y:(y+1.6)/(span+1.6),z})):trail.map(([x,y])=>sample(compress(x),compress(-y)))
   const p=path.at(-1)
   document.querySelector('#points').innerHTML='<b>Step '+(path.length-1)+'</b><b>Loss '+Number(p.z.toPrecision(5))+'</b><span>Class 1</span>'
+  if(view){
+   const [x,y]=trail.at(-1)
+   document.querySelector('#points').innerHTML='<b>Step '+(path.length-1)+'</b><b>Actual '+Number(Math.log1p(Math.exp(y-x)).toPrecision(5))+'</b><span>Projected '+Number(p.z.toPrecision(5))+'</span>'
+  }
   paint=()=>{
    const a=Math.cos(angle),b=Math.sin(angle)
    const depth=({x,y})=>b*(x-.5)+a*(y-.5)
@@ -52,8 +89,8 @@
    for(const f of faces.sort((u,v)=>u.d-v.d))line(f.pts,'#17304088',1,'hsl('+f.hue+',82%,62%)')
    ctx.font='bold 23px Arial';ctx.textAlign='center';ctx.fillStyle='#192923'
    ctx.fillText('Loss ↑',52,36)
-   for(const [x,y,t] of [[.5,a>0?.965:0,weights?'X · W¹₂₂':'X · o₁'],[b>0?.965:0,.5,weights?'Y · W³₁₂':'Y · −o₂']]){
-    const [u,v]=project(weights?weightSample(x,y):sample(x,y))
+   for(const [x,y,t] of [[.5,a>0?.965:0,view?'X':weights?'X · W¹₂₂':'X · o₁'],[b>0?.965:0,.5,view?'Y':weights?'Y · W³₁₂':'Y · −o₂']]){
+    const [u,v]=project(view?view.evaluate(x,y):weights?weightSample(x,y):sample(x,y))
     ctx.lineWidth=7;ctx.strokeStyle='#f8faf6';ctx.strokeText(t,u,v+32);ctx.fillText(t,u,v+32)
    }
    line(path,'white',12);line(path,'#142238',7)

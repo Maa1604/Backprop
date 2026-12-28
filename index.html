@@ -91,10 +91,10 @@ summary{cursor:pointer;margin:12px 0 4px;color:#00694e}
 <article><aside><small></small><h1></h1><p></p><div id="rateBox"><label>Learning rate η<select id="rate"><option>0.01</option><option>0.05</option><option selected>0.1</option><option>0.5</option><option>1</option></select></label><div id="lossChange"></div></div></aside>
 <div id="math" aria-live="polite"></div><section id="surface">
 <div class="surfaceTitle"><b>Loss surface</b><span>Drag to rotate ↔</span></div>
-<div class="trainer"><button id="weightView">Two weights</button><button id="scoreView">All 21 weights</button></div><div id="viewInfo"></div><canvas width="1440" height="920" aria-label="Cross-entropy loss plotted against the two output scores"></canvas>
+<div class="trainer"><button id="planeView">21D projection</button><button id="weightView">Two weights</button><button id="scoreView">Scores</button></div><div id="viewInfo"></div><canvas width="1440" height="920" aria-label="Cross-entropy loss plotted against the two output scores"></canvas>
 <div id="points"></div>
 <div class="trainer"><button id="train">Train 100 steps</button><button id="single">+1 step</button><button id="clearRun">Reset</button></div>
 <details><summary>What do the axes mean?</summary>
 <p id="axes">Height is the loss for Class 1. X is its output score and Y is the negative of the other score. Both axes use the same fixed scale, compressing large scores with s/(2+s). The black dot shows the current scores and the line traces completed updates. Each step changes all three weight matrices using the selected learning rate.</p>
 </details></section></article></main><div role="tooltip" id="meaning" hidden></div>
-<script src="vendor/katex.min.js"></script><script src="loss.js?v=10"></script><script src="app.js?v=10"></script></html>
+<script src="vendor/katex.min.js"></script><script src="loss.js?v=11"></script><script src="app.js?v=11"></script></html>
