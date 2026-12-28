@@ -230,6 +230,7 @@ function render(){
  $('#next').textContent=update?'Next pass →':step===6?(back?'Update →':'Backward ←'):'Next step →'
  $('small').textContent=(update?'':back?'GRADIENTS · ':'')+'STEP 0'+(step+1)+(back?' / 08':' / 07')
 
+ renderChain()
  if(update){renderUpdate(target);explainMath();return}
  const input=values[step],out=values[step+1],a=symbols[step],b=symbols[step+1]
  let title,desc,eq,detail
