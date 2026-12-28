@@ -163,12 +163,12 @@ window.addEventListener('scroll',hideTip,true)
 window.addEventListener('resize',hideTip)
 function render(){
  hideTip()
- const target=$('select').selectedIndex
+ const target=0
  values[7]=[-Math.log(values[6][target])]
  differentiate(target)
- drawSurface(W,dW,target,Number($('#rate').value),forward)
+ drawSurface(trail)
  const update=back&&step===7
- $('#rateBox').hidden=!update
+ $('#lossChange').hidden=!update
  $('#math').classList.toggle('update',update)
  if(!update)diagram(back?6-step:step)
  $('nav').setAttribute('aria-label',back?'Backward steps':'Forward steps')
@@ -177,11 +177,11 @@ function render(){
  $('#backward').setAttribute('aria-pressed',back)
  document.title=(back?'Backward':'Forward')+' pass · Backprop'
  $('nav').innerHTML= (back?[...steps].reverse().concat('Update'):steps).map((s,i)=>`<button ${i===step?'aria-current="step"':''} onclick="go(${i})"><b>${i+1}</b>${s}</button>`).join('')
- $('[aria-current]').scrollIntoView({block:'nearest',inline:'nearest'})
+ if(!timer)$('[aria-current]').scrollIntoView({block:'nearest',inline:'nearest'})
  $('#prev').disabled=!step&&!back
  $('#next').textContent=update?'Next pass →':step===6?(back?'Update →':'Backward ←'):'Next step →'
  $('small').textContent=(update?'':back?'GRADIENTS · ':'')+'STEP 0'+(step+1)+(back?' / 08':' / 07')
- $('label').hidden=!back&&step!==6
+
  if(update){renderUpdate(target);explainMath();return}
  const input=values[step],out=values[step+1],a=symbols[step],b=symbols[step+1]
  let title,desc,eq,detail
@@ -191,12 +191,12 @@ function render(){
   if(k===6){
    title='Loss gradient'
    desc='Start with ∂L/∂L = 1. Only the target probability contributes to the loss. The loss stays fixed. Its derivative with respect to itself is 1.'
-   eq=tex`\nabla_{\hat y}L=-y\oslash\hat y=-${mat(target?[0,1]:[1,0])}\oslash${mat(values[6])}\approx${answer}`
+   eq=tex`\nabla_{\hat y}L=-y\oslash\hat y=-${mat([1,0])}\oslash${mat(values[6])}\approx${answer}`
    detail=tex`\frac{\partial L}{\partial \hat y_j}=-\frac{y_j}{\hat y_j}`
   }else if(k===5){
    title='Softmax gradient'
    desc='The softmax Jacobian mixes both probability gradients. With cross-entropy, this simplifies to prediction minus target.'
-   eq=tex`\nabla_o L=\hat y-y\approx${mat(values[6])}-${mat(target?[0,1]:[1,0])}\approx${answer}`
+   eq=tex`\nabla_o L=\hat y-y\approx${mat(values[6])}-${mat([1,0])}\approx${answer}`
    detail=tex`\nabla_o L=(\operatorname{diag}(\hat y)-\hat y\hat y^T)\nabla_{\hat y}L`
   }else if(k%2){
    const mask=values[k].map(x=>Number(x>0))
@@ -230,9 +230,9 @@ function render(){
   detail=tex`\hat y_j=\frac{e^{o_j}}{\sum_k e^{o_k}}`
  }else{
   title='Cross-entropy'
-  desc='The loss is the negative natural log of the probability assigned to the target class. Change the target to compare the two outcomes.'
+  desc='The loss is the negative natural log of the probability assigned to the target class. The target is always Class 1.'
   eq=tex`L=-\sum_j y_j\ln \hat y_j=-\ln \hat y_{${target+1}}\approx\color{#007656}{${fmt(out[0])}}`
-  detail=tex`y=${mat(target?[0,1]:[1,0])}\qquad \hat y\approx${mat(input)}`
+  detail=tex`y=${mat([1,0])}\qquad \hat y\approx${mat(input)}`
  }
  $('h1').textContent=title
  $('p').textContent=desc
@@ -242,7 +242,33 @@ function render(){
  explainMath()
  $('#math').scrollLeft=0
 }
-function go(i){step=Math.max(0,Math.min(back?7:6,i));render()}
+let trail=[values[5]],timer=null,remaining=0
+function advance(){
+ const rate=Number($('#rate').value)
+ W=W.map((m,k)=>m.map((row,j)=>row.map((w,i)=>w-rate*dW[k][j][i])))
+ values=forward(W)
+ trail.push(values[5])
+}
+function stopTraining(){
+ clearInterval(timer)
+ timer=null
+ $('#train').textContent=remaining?'Resume ('+remaining+')':'Train 100 steps'
+ $('#single').disabled=false
+}
+$('#train').onclick=()=>{
+ if(timer)return stopTraining()
+ if(!remaining)remaining=100
+ $('#train').textContent='Pause'
+ $('#single').disabled=true
+ timer=setInterval(()=>{
+  advance()
+  render()
+  if(!--remaining)stopTraining()
+ },150)
+}
+$('#single').onclick=()=>{advance();render()}
+$('#clearRun').onclick=()=>$('#reset').click()
+function go(i){stopTraining();step=Math.max(0,Math.min(back?7:6,i));render()}
 function mode(reverse,i=0){
  back=reverse
  if(location.protocol.startsWith('http')){
@@ -259,8 +285,8 @@ $('#backward').onclick=()=>mode(true)
 $('#prev').onclick=()=>step?go(step-1):mode(false,6)
 $('#next').onclick=()=>{
  if(back&&step===7){
-  W=updated
-  values=forward(W)
+  advance()
+
   mode(false)
  }else if(!back&&step===6)mode(true)
  else go(step+1)
@@ -268,12 +294,12 @@ $('#next').onclick=()=>{
 $('#reset').onclick=()=>{
  W=initialWeights
  values=forward(W)
- $('select').selectedIndex=0
+ trail=[values[5]];remaining=0;stopTraining()
  $('#rate').value='0.1'
  mode(false)
 }
 $('#rate').onchange=render
-$('select').onchange=render
+
 document.addEventListener('keydown',e=>{
  if(e.target.tagName==='SELECT')return
  if(e.key==='ArrowRight')$('#next').click()
