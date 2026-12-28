@@ -62,11 +62,33 @@ header{padding:0 3%}.brand{font-size:18px;gap:4px}button{padding:0 9px}#next{min
 [data-meaning]{cursor:help;text-decoration:underline dotted #709d8a 1px;text-underline-offset:4px}
 [data-meaning]:hover,[data-meaning]:focus{color:#00694e;fill:#00694e;text-decoration-color:currentColor}
 #meaning{position:fixed;z-index:10;pointer-events:none;background:#172e26;color:white;border-radius:10px;padding:12px 15px;font:14px/1.45 Arial;width:min(270px,calc(100vw - 20px));box-shadow:0 4px 16px #13281e30}
+article{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:16px 3%;padding:24px 0;align-items:start;grid-template-rows:auto 1fr}
+aside{width:auto}aside p{max-width:none;margin-bottom:8px}
+h1{font-size:30px;margin:6px 0}
+#math,#math.update{grid-column:1;border:0;margin:0;font-size:clamp(13px,1.1vw,17px)}
+.formula{padding:5px 0}
+#surface{grid-column:2;grid-row:1/3;background:#f8faf6;border:1px solid var(--line);border-radius:16px;padding:14px 18px;font-size:14px}
+.surfaceTitle,#points{display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap}
+.surfaceTitle b{font:22px Georgia}
+.surfaceTitle span,summary{font-size:13px;color:#526159}
+canvas{width:100%;display:block;cursor:grab;touch-action:pan-y}
+canvas:active{cursor:grabbing}
+#points{font-weight:bold;font-variant-numeric:tabular-nums}
+#points span{color:#783abb}
+summary{cursor:pointer;margin:12px 0 4px;color:#00694e}
+#surface p{line-height:1.55;max-width:none}
+@media(max-width:900px){article{display:block}#surface,#math{margin-top:20px}}
 </style>
 <header><div class="brand"><svg width="32" height="34" viewBox="0 0 32 34" fill="#007556"><path d="M6 8L26 17 6 26Z" stroke="#007556" stroke-width="2.5" fill="none"/><circle cx="6" cy="8" r="5"/><circle cx="6" cy="26" r="5"/><circle cx="26" cy="17" r="5"/></svg>Backprop</div><div class="modes"><button id="forward">Forward →</button><button id="backward">← Backward</button></div>
 <div class="controls"><button id="reset" title="Restart" aria-label="Restart">↺</button><button id="prev" aria-label="Previous step">← <span>Previous</span></button><button id="next"></button></div></header>
 <main><div id="legend" hidden>● Forward values &amp; weights <strong>● Loss gradients</strong></div><section id="network"><svg id="graph" viewBox="0 0 1400 350" role="group" aria-label="Two inputs, two hidden layers of three neurons each, two output classes and cross-entropy loss"></svg></section>
 <nav aria-label="Forward steps"></nav>
-<article><aside><small></small><h1></h1><p></p><label hidden>Target<select><option>Class 1</option><option>Class 2</option></select></label><div id="rateBox" hidden><label>Learning rate η<select id="rate"><option>0.01</option><option>0.05</option><option selected>0.1</option><option>0.5</option><option>1</option></select></label><div id="lossChange"></div></div><a href="loss.html" target="_blank" rel="noopener" style="display:block;margin-top:18px;color:#00694e;font-weight:bold">Explore gradient descent in 3D ↗</a></aside>
-<div id="math" aria-live="polite"></div></article></main><div role="tooltip" id="meaning" hidden></div>
-<script src="vendor/katex.min.js"></script><script src="app.js?v=6"></script></html>
+<article><aside><small></small><h1></h1><p></p><label hidden>Target<select><option>Class 1</option><option>Class 2</option></select></label><div id="rateBox" hidden><label>Learning rate η<select id="rate"><option>0.01</option><option>0.05</option><option selected>0.1</option><option>0.5</option><option>1</option></select></label><div id="lossChange"></div></div></aside>
+<div id="math" aria-live="polite"></div><section id="surface">
+<div class="surfaceTitle"><b>Loss surface</b><span>Drag to rotate ↔</span></div>
+<canvas width="1440" height="920" aria-label="Cross-entropy loss plotted against two groups of weight updates"></canvas>
+<div id="points"></div>
+<details><summary>What do the axes mean?</summary>
+<p>Height is cross-entropy for this input and target. X scales the update to W¹. Y scales the updates to W² and W³ together. Each axis runs from −1 to 2 times the proposed change. The black dot (0, 0) uses your current weights. The white dot (1, 1) applies the full update. The purple dashed tangent estimates how the loss changes along that direction.</p>
+</details></section></article></main><div role="tooltip" id="meaning" hidden></div>
+<script src="vendor/katex.min.js"></script><script src="loss.js?v=8"></script><script src="app.js?v=8"></script></html>

@@ -166,6 +166,7 @@ function render(){
  const target=$('select').selectedIndex
  values[7]=[-Math.log(values[6][target])]
  differentiate(target)
+ drawSurface(W,dW,target,Number($('#rate').value),forward)
  const update=back&&step===7
  $('#rateBox').hidden=!update
  $('#math').classList.toggle('update',update)
