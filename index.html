@@ -59,11 +59,14 @@ header{padding:0 3%}.brand{font-size:18px;gap:4px}button{padding:0 9px}#next{min
 #lossChange{font-weight:bold;margin-top:16px;color:#00694e}
 #math.update{font-size:clamp(14px,1.15vw,19px)}
 .update .formula+.formula{margin-top:6px}
+[data-meaning]{cursor:help;text-decoration:underline dotted #709d8a 1px;text-underline-offset:4px}
+[data-meaning]:hover,[data-meaning]:focus{color:#00694e;fill:#00694e;text-decoration-color:currentColor}
+#meaning{position:fixed;z-index:10;pointer-events:none;background:#172e26;color:white;border-radius:10px;padding:12px 15px;font:14px/1.45 Arial;width:min(270px,calc(100vw - 20px));box-shadow:0 4px 16px #13281e30}
 </style>
 <header><div class="brand"><svg width="32" height="34" viewBox="0 0 32 34" fill="#007556"><path d="M6 8L26 17 6 26Z" stroke="#007556" stroke-width="2.5" fill="none"/><circle cx="6" cy="8" r="5"/><circle cx="6" cy="26" r="5"/><circle cx="26" cy="17" r="5"/></svg>Backprop</div><div class="modes"><button id="forward">Forward →</button><button id="backward">← Backward</button></div>
 <div class="controls"><button id="reset" title="Restart" aria-label="Restart">↺</button><button id="prev" aria-label="Previous step">← <span>Previous</span></button><button id="next"></button></div></header>
-<main><div id="legend" hidden>● Forward values &amp; weights <strong>● Loss gradients</strong></div><section id="network"><svg id="graph" viewBox="0 0 1400 350" role="img" aria-label="Two inputs, two hidden layers of three neurons each, two output classes and cross-entropy loss"></svg></section>
+<main><div id="legend" hidden>● Forward values &amp; weights <strong>● Loss gradients</strong></div><section id="network"><svg id="graph" viewBox="0 0 1400 350" role="group" aria-label="Two inputs, two hidden layers of three neurons each, two output classes and cross-entropy loss"></svg></section>
 <nav aria-label="Forward steps"></nav>
 <article><aside><small></small><h1></h1><p></p><label hidden>Target<select><option>Class 1</option><option>Class 2</option></select></label><div id="rateBox" hidden><label>Learning rate η<select id="rate"><option>0.01</option><option>0.05</option><option selected>0.1</option><option>0.5</option><option>1</option></select></label><div id="lossChange"></div></div></aside>
-<div id="math" aria-live="polite"></div></article></main>
-<script src="vendor/katex.min.js"></script><script src="app.js?v=5"></script></html>
+<div id="math" aria-live="polite"></div></article></main><div role="tooltip" id="meaning" hidden></div>
+<script src="vendor/katex.min.js"></script><script src="app.js?v=6"></script></html>

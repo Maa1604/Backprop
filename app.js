@@ -80,6 +80,7 @@ function diagram(step,weights=W,nodes=values){
   })
  })
  $('#graph').innerHTML=svg
+ for(const el of document.querySelectorAll("#graph .label"))explain(el,el.textContent,true)
  const width=$('#graph').clientWidth
  $('#network').scrollLeft=update?width:(X[step]+X[step+1])/2800*width-$('#network').clientWidth/2
 }
@@ -106,7 +107,62 @@ function renderUpdate(target){
  updated.forEach((m,k)=>equation(tex`W_{\rm new}^{(${k+1})}=${mat(W[k])}-${rate}\cdot${mat(dW[k])}\approx\color{#007656}{${mat(m)}}`))
  math.scrollLeft=0
 }
+const meanings={
+ i:'Input vector (2 × 1). The two numbers fed into the network.',
+ 'W¹':'Weight matrix 1 (3 × 2). Connects the two inputs to the three neurons in hidden layer 1.',
+ 'W²':'Weight matrix 2 (3 × 3). Connects hidden layer 1 to hidden layer 2.',
+ 'W³':'Weight matrix 3 (2 × 3). Maps the second hidden layer to the two output scores.',
+ W:'Weight matrix. Each entry is a learnable connection between two neurons.',
+ h:'Hidden layer activations. The superscript identifies the layer.',
+ o:'Logits (2 × 1). Raw class scores before softmax.',
+ 'ŷ':'Predicted probabilities (2 × 1). Softmax converts the logits into probabilities that sum to 1.',
+ y:'Target vector. The correct class has value 1 and the other class has value 0.',
+ L:'Cross-entropy loss. The negative natural log of the probability assigned to the target class.',
+ 'η':'Learning rate. Controls the size of each weight update.'
+}
+for(const [n,suffix] of [[1,'¹'],[2,'²']]){
+ meanings['h'+suffix+' (pre)']='Hidden layer '+n+' before ReLU (3 × 1). Each value is a weighted sum of the incoming signals.'
+ meanings['h'+suffix]='Hidden layer '+n+' activations (3 × 1). ReLU keeps positive values and sets negative values to zero.'
+}
+const tip=$('#meaning')
+function hideTip(){tip.hidden=true}
+function explain(el,key,focusable=false){
+ if(!Object.hasOwn(meanings,key))return
+ el.dataset.meaning=key
+ if(focusable){
+  el.setAttribute('tabindex','0')
+  el.setAttribute('aria-label',key+'. '+meanings[key])
+ }
+ function show(){
+  tip.textContent=meanings[key]
+  tip.hidden=false
+  const r=el.getBoundingClientRect()
+  tip.style.left=Math.max(10,Math.min(innerWidth-tip.offsetWidth-10,r.left+(r.width-tip.offsetWidth)/2))+'px'
+  tip.style.top=(r.top>tip.offsetHeight+16?r.top-tip.offsetHeight-10:r.bottom+10)+'px'
+ }
+ el.addEventListener('pointerenter',show)
+ el.addEventListener('pointerleave',e=>{if(e.pointerType!=='touch')hideTip()})
+ el.addEventListener('click',show)
+ el.addEventListener('focus',show)
+ el.addEventListener('blur',hideTip)
+}
+function explainMath(){
+ for(const el of document.querySelectorAll('.katex-html .mathnormal')){
+  const base=el.textContent
+  const node=el.nextElementSibling?.classList.contains('msupsub')?el.parentElement:el
+  const layer=node.textContent.match(/\(([123])\)/)
+  let key=base
+  if(layer && (base==='W'||base==='h'))key+='¹²³'[layer[1]-1]+(node.textContent.includes('pre')?' (pre)':'')
+  if(base==='y'&&el.closest('.accent'))key='ŷ'
+  explain(node,key)
+ }
+}
+document.addEventListener('pointerdown',hideTip)
+document.addEventListener('keydown',e=>{if(e.key==='Escape')hideTip()})
+window.addEventListener('scroll',hideTip,true)
+window.addEventListener('resize',hideTip)
 function render(){
+ hideTip()
  const target=$('select').selectedIndex
  values[7]=[-Math.log(values[6][target])]
  differentiate(target)
@@ -125,7 +181,7 @@ function render(){
  $('#next').textContent=update?'Next pass →':step===6?(back?'Update →':'Backward ←'):'Next step →'
  $('small').textContent=(update?'':back?'GRADIENTS · ':'')+'STEP 0'+(step+1)+(back?' / 08':' / 07')
  $('label').hidden=!back&&step!==6
- if(update)return renderUpdate(target)
+ if(update){renderUpdate(target);explainMath();return}
  const input=values[step],out=values[step+1],a=symbols[step],b=symbols[step+1]
  let title,desc,eq,detail
  const result=tex`\color{#007656}{${mat(out)}}`
@@ -182,6 +238,7 @@ function render(){
  $('#math').innerHTML='<div class="formula"></div><div class="formula" id="detail"></div>'
  katex.render('\\displaystyle '+eq,$('.formula'))
  katex.render(detail,$('#detail'))
+ explainMath()
  $('#math').scrollLeft=0
 }
 function go(i){step=Math.max(0,Math.min(back?7:6,i));render()}
