@@ -1,4 +1,4 @@
-﻿// J is an identity wrapper around L so the seed derivative is explicit.
+﻿// Backpropagation starts with the derivative of the loss with respect to itself.
 function renderChain(){
  const panel=$('#chain'),menu=$('#component')
  panel.hidden=!back
@@ -35,8 +35,8 @@ function renderChain(){
  const node=(s,r)=>['i','z^{(1)}','h^{(1)}','z^{(2)}','h^{(2)}','o','\\hat y'][s]+'_{'+(r+1)+'}'
  let x=node(k,i),why,terms=[],result=grad[k][i]
  if(k===6){
-  why='J is the objective we minimize. We set J = L, so a change in L produces exactly the same change in J. That gives the starting gradient of 1.'
-  line('J=L,\\qquad '+D('J','L')+'=1')
+  why='We start with 1 because the slope of L with respect to itself is 1. Multiply this by the derivative of cross-entropy with respect to the selected probability.'
+  line(D('L','L')+'=1')
   line('L=-\\ln(\\hat y_1),\\qquad '+D('L',x)+'=-\\frac{'+(i?0:1)+'}{'+x+'}')
   terms.push(['L',1,result])
  }else if(k===5){
@@ -64,8 +64,8 @@ function renderChain(){
    terms.push([z(j),grad[k+1][j],values[k][i]])
   }
  }
- const lhs=D('J',x)
- line(lhs+'='+terms.map(([v])=>product(D('J',v),D(v,x))).join('+'))
+ const lhs=D('L',x)
+ line(lhs+'='+terms.map(([v])=>product(D('L',v),D(v,x))).join('+'))
  line(lhs+'\\approx '+terms.map(([,a,b])=>numeric(a,b)).join('+')+'\\approx '+out(fmt(result)))
  if(update){
   const rate=Number($('#rate').value),old=W[0][j][i],applied=gradientForUpdate()[0][j][i]
