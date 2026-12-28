@@ -13,14 +13,29 @@
  const sample=(x,y)=>({x,y,z:Math.log1p(Math.exp(-2*x/(1-x)-2*y/(1-y)))})
  const grid=Array.from({length:31},(_,i)=>Array.from({length:31},(_,j)=>sample(i/31,j/31)))
  const low=0,range=Math.log(2),scale=range
- return trail=>{
-  const path=trail.map(([x,y])=>sample(compress(x),compress(-y)))
+ let cached,extent=4
+ return (trail,weights,initial,forward)=>{
+  canvas.setAttribute('aria-label',weights?'Class 1 loss against two weights':'Class 1 loss against output scores')
+  const span=Math.max(4,Math.ceil(Math.max(...trail.at(-1).slice(0,2))))
+  const weightSample=(u,v)=>{
+   const trial=initial.map(m=>m.map(r=>r.slice()))
+   trial[0][1][1]=u*(span+1)-1
+   trial[2][0][1]=v*(span+1.6)-1.6
+   return {x:u,y:v,z:-Math.log(forward(trial)[6][0])}
+  }
+  if(weights&&(!cached||extent!==span)){
+   extent=span
+   cached=Array.from({length:31},(_,i)=>Array.from({length:31},(_,j)=>weightSample(i/30,j/30)))
+  }
+  const mesh=weights?cached:grid
+  const height=weights?Math.max(...mesh.flat().map(v=>v.z)):range
+  const path=weights?trail.map(([x,y,z])=>({x:(x+1)/(span+1),y:(y+1.6)/(span+1.6),z})):trail.map(([x,y])=>sample(compress(x),compress(-y)))
   const p=path.at(-1)
   document.querySelector('#points').innerHTML='<b>Step '+(path.length-1)+'</b><b>Loss '+Number(p.z.toPrecision(5))+'</b><span>Class 1</span>'
   paint=()=>{
    const a=Math.cos(angle),b=Math.sin(angle)
    const depth=({x,y})=>b*(x-.5)+a*(y-.5)
-   const project=v=>[360+445*(a*(v.x-.5)-b*(v.y-.5)),300+165*depth(v)-170*(v.z-low)/scale]
+   const project=v=>[360+445*(a*(v.x-.5)-b*(v.y-.5)),300+165*depth(v)-170*(v.z-low)/height]
    function line(points,color,width,fill){
     ctx.beginPath()
     points.forEach(v=>ctx.lineTo(...project(v)))
@@ -30,15 +45,15 @@
    ctx.clearRect(0,0,720,460)
    const faces=[]
    for(let i=0;i<30;i++)for(let j=0;j<30;j++){
-    const pts=[grid[i][j],grid[i+1][j],grid[i+1][j+1],grid[i][j+1]]
+    const pts=[mesh[i][j],mesh[i+1][j],mesh[i+1][j+1],mesh[i][j+1]]
     const avg=pts.reduce((s,v)=>s+v.z,0)/4
-    faces.push({pts,d:depth(pts[0]),hue:222-220*(avg-low)/Math.max(range,1e-10)})
+    faces.push({pts,d:depth(pts[0]),hue:222-220*(avg-low)/height})
    }
    for(const f of faces.sort((u,v)=>u.d-v.d))line(f.pts,'#17304088',1,'hsl('+f.hue+',82%,62%)')
    ctx.font='bold 23px Arial';ctx.textAlign='center';ctx.fillStyle='#192923'
    ctx.fillText('Loss ↑',52,36)
-   for(const [x,y,t] of [[.5,a>0?.965:0,'X · o₁'],[b>0?.965:0,.5,'Y · −o₂']]){
-    const [u,v]=project(sample(x,y))
+   for(const [x,y,t] of [[.5,a>0?.965:0,weights?'X · W¹₂₂':'X · o₁'],[b>0?.965:0,.5,weights?'Y · W³₁₂':'Y · −o₂']]){
+    const [u,v]=project(weights?weightSample(x,y):sample(x,y))
     ctx.lineWidth=7;ctx.strokeStyle='#f8faf6';ctx.strokeText(t,u,v+32);ctx.fillText(t,u,v+32)
    }
    line(path,'white',12);line(path,'#142238',7)

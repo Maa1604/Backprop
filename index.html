@@ -81,6 +81,8 @@ summary{cursor:pointer;margin:12px 0 4px;color:#00694e}
 .trainer{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
 .trainer button{padding:0 10px;height:36px}
 #train{background:#00694e;color:white}
+#surface [aria-pressed=true]{color:white;background:#00694e}
+#viewInfo{margin-top:9px;color:#526159;line-height:1.4}
 </style>
 <header><div class="brand"><svg width="32" height="34" viewBox="0 0 32 34" fill="#007556"><path d="M6 8L26 17 6 26Z" stroke="#007556" stroke-width="2.5" fill="none"/><circle cx="6" cy="8" r="5"/><circle cx="6" cy="26" r="5"/><circle cx="26" cy="17" r="5"/></svg>Backprop</div><div class="modes"><button id="forward">Forward →</button><button id="backward">← Backward</button></div>
 <div class="controls"><button id="reset" title="Restart" aria-label="Restart">↺</button><button id="prev" aria-label="Previous step">← <span>Previous</span></button><button id="next"></button></div></header>
@@ -89,11 +91,10 @@ summary{cursor:pointer;margin:12px 0 4px;color:#00694e}
 <article><aside><small></small><h1></h1><p></p><div id="rateBox"><label>Learning rate η<select id="rate"><option>0.01</option><option>0.05</option><option selected>0.1</option><option>0.5</option><option>1</option></select></label><div id="lossChange"></div></div></aside>
 <div id="math" aria-live="polite"></div><section id="surface">
 <div class="surfaceTitle"><b>Loss surface</b><span>Drag to rotate ↔</span></div>
-<canvas width="1440" height="920" aria-label="Cross-entropy loss plotted against the two output scores"></canvas>
+<div class="trainer"><button id="weightView">Two weights</button><button id="scoreView">All 21 weights</button></div><div id="viewInfo"></div><canvas width="1440" height="920" aria-label="Cross-entropy loss plotted against the two output scores"></canvas>
 <div id="points"></div>
 <div class="trainer"><button id="train">Train 100 steps</button><button id="single">+1 step</button><button id="clearRun">Reset</button></div>
 <details><summary>What do the axes mean?</summary>
-<p>Height is the loss for Class 1. X is its output score and Y is the negative of the other score. Both axes use the same fixed scale, compressing large scores with s/(2+s). The black dot shows the current scores and the line traces completed updates. Each step changes all three weight matrices using the selected learning rate.</p>
+<p id="axes">Height is the loss for Class 1. X is its output score and Y is the negative of the other score. Both axes use the same fixed scale, compressing large scores with s/(2+s). The black dot shows the current scores and the line traces completed updates. Each step changes all three weight matrices using the selected learning rate.</p>
 </details></section></article></main><div role="tooltip" id="meaning" hidden></div>
-<script src="vendor/katex.min.js"></script><script src="loss.js?v=9"></script><script src="app.js?v=9"></script></html>
-
+<script src="vendor/katex.min.js"></script><script src="loss.js?v=10"></script><script src="app.js?v=10"></script></html>

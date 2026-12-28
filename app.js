@@ -86,14 +86,42 @@ function diagram(step,weights=W,nodes=values){
 }
 const tex=String.raw
 const mat=rows=>tex`\begin{bmatrix}${rows.map(r=>Array.isArray(r)?r.map(fmt).join('&'):typeof r==='number'?fmt(r):r).join('\\\\')}\end{bmatrix}`
+let twoWeights=new URLSearchParams(location.search).get('view')!=='scores'
+const scoreAxes=$('#axes').textContent
+const sessions=new Map()
+function point(){
+ return twoWeights?[W[0][1][1],W[2][0][1],-Math.log(values[6][0])]:values[5]
+}
+function selectView(next){
+ if(next===twoWeights)return
+ stopTraining()
+ sessions.set(twoWeights,{W,trail,remaining})
+ twoWeights=next
+ const old=sessions.get(next)
+ W=old?.W??initialWeights
+ values=forward(W)
+ trail=old?.trail??[point()]
+ remaining=old?.remaining??0
+ stopTraining()
+ render()
+}
+$('#weightView').onclick=()=>selectView(true)
+$('#scoreView').onclick=()=>selectView(false)
+function gradientForUpdate(){
+ return twoWeights?dW.map((m,k)=>m.map((r,j)=>r.map((v,i)=>
+  i===1&&((k===0&&j===1)||(k===2&&j===0))?v:0))):dW
+}
+function nextWeights(rate,g){
+ return W.map((m,k)=>m.map((r,j)=>r.map((w,i)=>w-rate*g[k][j][i])))
+}
 function renderUpdate(target){
  const rate=Number($('#rate').value)
- updated=W.map((matrix,k)=>matrix.map((row,j)=>row.map((w,i)=>w-rate*dW[k][j][i])))
+ const applied=gradientForUpdate();updated=nextWeights(rate,applied)
  const after=forward(updated)
  after[7]=[-Math.log(after[6][target])]
  diagram(-1,updated,after)
  $('h1').textContent='Update weights'
- $('p').textContent='All three layers use the same backward pass. Green weights changed. Next pass continues with these weights.'
+ $('p').textContent=twoWeights?'Only the two plotted weights can change. The mask M sets all other updates to zero.':'All three layers use the same backward pass. Green weights changed. Next pass continues with these weights.'
  $('#lossChange').textContent='Loss: '+fmt(values[7][0])+' → '+fmt(after[7][0])
  const math=$('#math')
  math.replaceChildren()
@@ -103,8 +131,8 @@ function renderUpdate(target){
   katex.render(source,line)
   math.append(line)
  }
- equation(tex`W_{\rm new}=W-\eta\,\nabla_W L`)
- updated.forEach((m,k)=>equation(tex`W_{\rm new}^{(${k+1})}=${mat(W[k])}-${rate}\cdot${mat(dW[k])}\approx\color{#007656}{${mat(m)}}`))
+ equation(twoWeights?tex`W_{\rm new}=W-\eta\,(M\odot\nabla_W L)`:tex`W_{\rm new}=W-\eta\,\nabla_W L`)
+ updated.forEach((m,k)=>equation(tex`W_{\rm new}^{(${k+1})}=${mat(W[k])}-${rate}\cdot${mat(applied[k])}\approx\color{#007656}{${mat(m)}}`))
  math.scrollLeft=0
 }
 const meanings={
@@ -166,7 +194,11 @@ function render(){
  const target=0
  values[7]=[-Math.log(values[6][target])]
  differentiate(target)
- drawSurface(trail)
+ $('#weightView').setAttribute('aria-pressed',twoWeights)
+ $('#scoreView').setAttribute('aria-pressed',!twoWeights)
+ $('#viewInfo').textContent=twoWeights?'Training two weights. The other 19 stay fixed.':'Training all weights. The axes show output scores.'
+ $('#axes').textContent=twoWeights?'X is row 2, column 2 of W¹ (input 2 to hidden neuron 2). Y is row 1, column 2 of W³ (hidden neuron 2 to output 1). Height is the actual Class 1 loss. The flat region appears when ReLU switches off. The white dot marks the start and the black dot tracks training. Each view keeps its own progress.':scoreAxes
+ drawSurface(trail,twoWeights,initialWeights,forward)
  const update=back&&step===7
  $('#lossChange').hidden=!update
  $('#math').classList.toggle('update',update)
@@ -242,12 +274,12 @@ function render(){
  explainMath()
  $('#math').scrollLeft=0
 }
-let trail=[values[5]],timer=null,remaining=0
+let trail=[point()],timer=null,remaining=0
 function advance(){
  const rate=Number($('#rate').value)
- W=W.map((m,k)=>m.map((row,j)=>row.map((w,i)=>w-rate*dW[k][j][i])))
+ W=nextWeights(rate,gradientForUpdate())
  values=forward(W)
- trail.push(values[5])
+ trail.push(point())
 }
 function stopTraining(){
  clearInterval(timer)
@@ -294,7 +326,7 @@ $('#next').onclick=()=>{
 $('#reset').onclick=()=>{
  W=initialWeights
  values=forward(W)
- trail=[values[5]];remaining=0;stopTraining()
+ trail=[point()];remaining=0;stopTraining()
  $('#rate').value='0.1'
  mode(false)
 }
